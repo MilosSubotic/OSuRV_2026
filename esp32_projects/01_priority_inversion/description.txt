@@ -1,0 +1,55 @@
+PROJECT 1: MARS PATHFINDER
+============================
+
+1. INTRO: story of the Mars Pathfinder
+--------------------------------------
+    Mars Pathfinder landed on Mars on July 4, 1997. For the first few days everything worked, but then the spacecraft began resetting itself from time to time, 
+  losing data each time. JPL engineers managed to reproduce the reset on a replica of the system on Earth, and the event trace revealed the 
+  cause: a textbook case of priority inversion.
+    The spacecraft had a shared "information bus" protected by a mutex. A low-priority task that collected meteorological data would occasionally lock that mutex. 
+  A high-priority task responsible for managing the bus then had to wait. While it waited, a medium-priority communications task had no reason to give up the CPU,
+  so the low-priority task never got the chance to unlock the mutex. The high-priority task missed its deadline, a watchdog mechanism noticed, and reset the entire computer.
+    The fix was small: priority inheritance, which VxWorks already supported, was enabled on that mutex, and the change was uploaded to the spacecraft.
+
+  In this project you will recreate the same situation on your desk. First you cause it on purpose, then you watch it on the LEDs and the logic analyzer,
+  and finally you solve it in three different ways.
+
+2. ABSTRACT
+-----------
+  On the ESP32, build a system with three tasks of different priorities that share a single resource. First, cause priority inversion on purpose, then solve it in 
+  three different ways. For each approach, measure how long the high-priority task had to wait. You can watch it all happen live on the LEDs, the OLED display 
+  and the logic analyzer.
+
+
+3. HARDWARE
+------------
+  1. WT32-ETH01 and a USB-TTL adapter (3.3 V logic)
+  2. OLED display (still not sure which one is available)
+  3. three LEDs (H, M, L), one red LED ("watchdog") and 220–330 Ω resistors
+  4. a push button and a 10 kΩ pull-up resistor
+  5. a way to see the timing, using one of these three options:
+    5.1. Logic analyzer (8 channels, 24 MHz, USB) with the free PulseView software, shows H, M and L as a timing diagram on your PC.
+    5.2. Oscilloscope, two to four channels are enough to watch H, M and L.
+    5.3. No instrument, measure the timing in code with esp_timer_get_time and print the results over the serial port.
+
+  The H, M and L LEDs also serve as trace signals. Each task sets its pin to 1 when it starts working and back to 0 when it finishes, 
+  so the analyzer or oscilloscope shows exactly which task was running and when.
+
+4. ARCHITECTURE
+----------------
+  The system consists of five FreeRTOS tasks. Three of them (H, M and L) form the core of the experiment. The other two observe and control it.
+
+  Task	    Priority	    Responsibility
+  ---------------------------------------
+  task_L	  2 (low)	      Periodically (e.g. every 200 ms) locks the display and redraws the whole screen. Holding the display should take a noticeable amount of time (around 30 ms).
+  task_M	  3 (medium)	  Does not use the display. Once activated, it keeps the CPU busy for 150–300 ms. It must start working while L is holding the display.
+  task_H	  4 (high)	    Runs with a 100 ms period and a 100 ms deadline. Briefly locks the display, writes one line and releases it. Measures how long it waited for the display and whether it met its deadline.
+  task_wdt	5	Watches     H. If H misses three deadlines in a row, it turns on the red LED, counts a "reset" and brings the system back to its initial state.
+  task_ui	  1	Handles     the mode button and periodically prints statistics over the serial port.
+
+  Rules:
+  H, M and L run on the same core (core 1).
+  H, M and L each set their LED pin high when they start working and low when they finish.
+  The button is handled with an interrupt. The interrupt routine only signals task_ui, and all processing happens in the task.
+  Data shared between tasks (statistics, current mode) must never be accessed without protection.
+  Switching the mode changes only how the display is protected. Tasks, priorities and periods stay the same in all three modes.

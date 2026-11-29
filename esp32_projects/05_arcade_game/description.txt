@@ -1,0 +1,75 @@
+PROJECT 5: REACTION GAME
+========================
+
+1. INTRO: story of Whac-A-Mole
+------------------------------
+    The arcade game behind this project started in Japan: in 1975 Kazuo Yamada of the company
+  TOGO built Mogura Taiji ("Mole Buster"), where players hit moles popping out of holes with a
+  mallet. A year later the idea reached the US, got its famous name, Whac-A-Mole, and has been
+  a fixture of arcades and fairs ever since.
+
+  In this project the moles are LEDs and the mallet is a button.
+
+2. ABSTRACT
+-----------
+  On the ESP32, build a game in which one of four LEDs lights up at random and the player presses
+  the matching button as fast as possible. Measure the reaction time straight from the button
+  interrupt, show the results on a display, play sounds and keep a leaderboard of the best
+  players. Then measure how long it takes for an interrupt to reach the task that handles it,
+  and how that time changes when the system is under load.
+
+3. HARDWARE
+-----------
+  1. WT32-ETH01 and a USB-TTL adapter (3.3 V logic)
+  2. Joystick shield, only the four large buttons (A–D) are used
+  3. four LEDs (one per button) and 220–330 Ω resistors
+  4. a passive piezo buzzer
+  5. a small OLED display over I2C
+  6. a way to see the timing, using one of these three options:
+    6.1. Logic analyzer (8 channels, 24 MHz, USB) with the free PulseView software, shows the
+         interrupt and the task as a timing diagram on your PC.
+    6.2. Oscilloscope, two channels are enough.
+    6.3. No instrument, measure the timing in code with esp_timer_get_time and print the
+         results over the serial port.
+
+  The joystick shield was made for Arduino. Do not plug it into anything. Set its power switch
+  to 3.3 V, power it from the 3V3 pin of the ESP32 and connect the buttons with jumper wires.
+
+4. THE GAME
+-----------
+  Mode 1, Reaction: ten rounds. After a random pause of 1–4 s one LED lights up, and the player
+    presses the matching button. The game shows the average and the best time. Pressing a
+    button before the LED lights up is a false start and gets a penalty.
+  Mode 2, Whack-a-mole: 30 seconds. LEDs light up faster and faster, and every correct press
+    scores a point.
+  Mode 3, Duel (bonus): two players, each with their own button. Whoever presses first after
+    the LED lights up wins the round.
+
+  The same four buttons are used to move through the menu and to enter the player's name at the
+  end of the game. The result then goes on the leaderboard.
+
+5. ARCHITECTURE
+---------------
+  The system consists of five FreeRTOS tasks. One handles the input, one runs the game, and the
+  others take care of sound, the display and the network.
+
+  Task          Priority   Responsibility
+  -----------------------------------------------------------------------------------------------
+  input_task    high       Receives button events from the interrupt routine, filters out contact
+                           bounce and passes valid presses to the game.
+  game_task     medium     Runs the game as a state machine (menu, waiting, LED on, result,
+                           game over), controls the LEDs and keeps the score.
+  sound_task    low        Plays melodies and sound effects that other tasks request.
+  display_task  low        Shows the game state, times and score on the display.
+  web_task      low        HTTP server with the leaderboard and name entry (higher grade only).
+
+  Rules:
+  - The button interrupt routine only records the time of the press and passes it on through
+    a queue. All processing happens in input_task.
+  - The random pause, the reaction timeout and the 30 s game in mode 2 are implemented with
+    software timers.
+  - The start and the end of a game are signaled through an event group. The display and sound
+    tasks wait on it.
+  - The display is used from one place only, or is protected so that two tasks can never use it
+    at the same time.
+  - The top 10 results are stored in NVS, so they survive a restart.

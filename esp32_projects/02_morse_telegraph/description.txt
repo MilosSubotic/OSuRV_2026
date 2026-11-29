@@ -1,0 +1,71 @@
+PROJECT X: TITANIC RADIO ROOM
+=============================
+
+1. INTRO: story of the Titanic's radio room
+-------------------------------------------
+    On the night of April 14, 1912, the Titanic's two wireless operators, Jack Phillips and
+  Harold Bride, were busy. They worked for the Marconi company, and most of their job was
+  sending private telegrams for the passengers. Ice warnings from other ships kept interrupting
+  them. When the nearby SS Californian reported that it was stopped and surrounded by ice,
+  Phillips, buried in passenger traffic, told its operator to shut up. The Californian's
+  operator soon switched off his receiver and went to bed.
+    The Titanic struck an iceberg at 23:40. Phillips started sending the distress call CQD, and
+  then the new signal SOS. The Californian, the closest ship, never heard them. The Carpathia
+  did, and picked up the survivors.
+
+  In this project you build a radio room where a distress call can never get stuck behind
+  passenger traffic.
+
+2. ABSTRACT
+-----------
+  On the ESP32, build a Morse telegraph. A push button is the telegraph key: the ESP32 measures
+  how long each press lasts, recognizes dots and dashes, decodes the letters and shows them on a
+  display. Outgoing messages wait in three priority levels (distress, safety and passenger
+  telegrams) and are sent automatically in Morse code with a light and a buzzer. The radio room
+  is kept busy with a constant stream of passenger telegrams, and a distress call must still go
+  out almost immediately.
+
+3. HARDWARE
+-----------
+  1. WT32-ETH01 and a USB-TTL adapter (3.3 V logic)
+  2. a push button (the telegraph key), the joystick shield can be used
+  3. an LED (the transmitter lamp) and a 220–330 Ω resistor
+  4. a passive piezo buzzer
+  5. a small OLED display over I2C
+  6. for a higher grade: a second WT32-ETH01 and an Ethernet cable or a small switch
+  7. a way to see the timing, using one of these three options:
+    7.1. Logic analyzer (8 channels, 24 MHz, USB) with the free PulseView software, shows the
+         key and the transmitter as a timing diagram on your PC.
+    7.2. Oscilloscope, two channels are enough.
+    7.3. No instrument, measure the timing in code with esp_timer_get_time and print the
+         results over the serial port.
+
+4. ARCHITECTURE
+---------------
+  The system consists of five FreeRTOS tasks. One listens to the key, one transmits, and the
+  others keep the radio room busy, show what is happening and talk to the other board.
+
+  Task             Priority   Responsibility
+  -----------------------------------------------------------------------------------------------
+  key_task         high       Receives the key presses from the interrupt routine, decides what is
+                              a dot, a dash or a pause, and assembles letters and words.
+  tx_task          medium     Takes the next message, always from the most important level that
+                              is not empty, and sends it in Morse code with the LED and the buzzer.
+  traffic_task     low        Simulates the passengers: keeps adding telegrams to the passenger
+                              level at random intervals.
+  display_task     low        Shows the received text, the message being sent and how many
+                              messages wait at each level.
+  net_task         lowest     Sends and receives messages between two boards over Ethernet
+                              (higher grade only).
+
+  Rules:
+  - The key interrupt routine only records the time of each press and release and passes it on
+    through a queue. All decoding happens in key_task.
+  - Morse timing follows the standard: a dash lasts three dots, the pause between letters three
+    dots, and the pause between words seven dots.
+  - There are three levels of outgoing messages: distress, safety and passenger. A distress
+    message must start within one letter of being requested, no matter how many passenger
+    telegrams are waiting.
+  - A long press of the key (or a second button) sends SOS.
+  - The display is used from one place only, or is protected so that two tasks can never use it
+    at the same time.

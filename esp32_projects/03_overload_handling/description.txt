@@ -1,0 +1,73 @@
+PROJECT X: APOLLO 11
+=====================
+
+1. INTRO: story of the 1202 alarm
+---------------------------------
+    On July 20, 1969, about five minutes into the powered descent to the Moon, the guidance
+  computer of the Apollo 11 lunar module raised an alarm the crew did not recognize: 1202.
+  A problem in the interface to the rendezvous radar, an instrument not even needed for the
+  landing, was stealing computer time with spurious interrupts. The computer kept getting new
+  jobs it could not finish, and it ran out of free slots to schedule them.
+    The computer did not crash. Its executive restarted and brought back only the jobs that
+  mattered for flying the spacecraft: navigation, guidance and the autopilot, all built on the
+  gyroscopes of the inertial platform. The rest was dropped. Mission Control said "go", and
+  Eagle landed a few minutes later.
+
+  In this project you build a small version of that computer. It has to keep track of its own
+  orientation using a gyroscope, and it has to survive an overload the same way Apollo did.
+
+2. ABSTRACT
+-----------
+  On the ESP32, read a gyroscope and an accelerometer at a fixed rate, estimate how the board is
+  tilted, and show it on a display as an artificial horizon, like the attitude indicator in a
+  cockpit. Then switch on a simulated "rendezvous radar" that floods the system with interrupts
+  and extra work. The system must detect the overload, raise a 1202 alarm and drop less
+  important work, while the attitude loop keeps meeting every deadline. Measure how well it
+  does that with and without load shedding.
+
+3. HARDWARE
+-----------
+  1. WT32-ETH01 and a USB-TTL adapter (3.3 V logic)
+  2. MPU6050 module (gyroscope and accelerometer over I2C)
+  3. a small OLED display over I2C
+  4. a push button (the "radar switch")
+  5. one red LED and a passive piezo buzzer for the alarm, and a 220–330 Ω resistor
+  6. a way to see the timing, using one of these three options:
+    6.1. Logic analyzer (8 channels, 24 MHz, USB) with the free PulseView software, shows the
+         tasks as a timing diagram on your PC.
+    6.2. Oscilloscope, two to four channels are enough.
+    6.3. No instrument, measure the timing in code with esp_timer_get_time and print the
+         results over the serial port.
+
+  The MPU6050 and the display share the same I2C bus.
+
+4. ARCHITECTURE
+---------------
+  The system consists of five FreeRTOS tasks and one source of interrupts. The attitude loop is
+  the critical part. Everything else is allowed to slow down or stop when the system is
+  overloaded.
+
+  Task / source     Priority   Responsibility
+  -----------------------------------------------------------------------------------------------
+  imu_task          highest    Runs at a fixed rate of 100 Hz. Reads the MPU6050 and updates the
+                               estimate of the board's tilt (pitch and roll). Must never miss a
+                               deadline.
+  executive_task    high       Watches the load and the deadlines. When the system is overloaded,
+                               raises the 1202 alarm (LED, buzzer, display) and sheds low-priority
+                               work. When the load drops, returns the system to normal.
+  display_task      medium     Draws the artificial horizon and the current state on the display,
+                               about 20 times per second.
+  radar interrupt   -          While the radar switch is on, fires spurious interrupts at random
+                               intervals. Each interrupt schedules a radar job.
+  radar_task        low        Processes the radar jobs. Each job keeps the CPU busy for a while.
+  telemetry_task    lowest     Prints the angles and statistics over the serial port.
+
+  Rules:
+  - Jobs from the radar interrupt are scheduled through a queue with a fixed number of slots
+    (the Apollo computer had seven). When there is no free slot, the system raises alarm 1202.
+  - The radar interrupt routine only schedules a job. All processing happens in radar_task.
+  - The MPU6050 and the display share the I2C bus, so the bus must be protected.
+  - Data shared between tasks (the attitude estimate, statistics, alarm state) must never be
+    accessed without protection.
+  - imu_task keeps its 100 Hz rate in every situation. The display may slow down, and radar
+    jobs may be dropped.
