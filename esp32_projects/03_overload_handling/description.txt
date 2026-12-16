@@ -27,19 +27,26 @@ PROJECT 3: APOLLO 11
 
 3. HARDWARE
 -----------
-  1. WT32-ETH01 and a USB-TTL adapter (3.3 V logic)
+  Board 2, shared with project 4 (see hardware/wiring.svg):
+  1. ESP32 DevKit, powered from a 5 V adapter, USB for flashing and the serial port
   2. MPU6050 module (gyroscope and accelerometer over I2C)
   3. a small OLED display over I2C
   4. a push button (the "radar switch")
-  5. one red LED and a passive piezo buzzer for the alarm, and a 220–330 Ω resistor
-  6. a way to see the timing, using one of these three options:
-    6.1. Logic analyzer (8 channels, 24 MHz, USB) with the free PulseView software, shows the
+  5. a red LED and a passive buzzer for the alarm
+  6. three LEDs used as trace outputs (attitude loop, radar job, display transfer)
+  7. a way to see the timing, using one of these three options:
+    7.1. Logic analyzer (8 channels, 24 MHz, USB) with the free PulseView software, shows the
          tasks as a timing diagram on your PC.
-    6.2. Oscilloscope, two to four channels are enough.
-    6.3. No instrument, measure the timing in code with esp_timer_get_time and print the
+    7.2. Oscilloscope, two to four channels are enough.
+    7.3. No instrument, measure the timing in code with esp_timer_get_time and print the
          results over the serial port.
 
   The MPU6050 and the display share the same I2C bus.
+
+  The starting code in firmware/ builds and runs: it reads the sensor, draws the horizon and
+  switches the radar on and off. It does it the naive way, so the attitude loop misses its
+  deadlines even before the radar is switched on. Find out why, then build the system
+  described below.
 
 4. ARCHITECTURE
 ---------------
