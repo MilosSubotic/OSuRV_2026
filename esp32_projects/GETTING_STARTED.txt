@@ -1,0 +1,137 @@
+GETTING STARTED WITH THE ESP32 PROJECTS
+=======================================
+
+  This file explains how to get the code, how to install the tools, how to build and flash a
+  project, and how to hand in your work with a pull request.
+
+  Projects 1 to 4 run on an ESP32 and use ESP-IDF v6.1.1. Project 5 runs on a Raspberry Pi and
+  has its own instructions in its folder.
+
+  The commands are for Linux (Ubuntu). Everything after a $ is typed in a terminal, without the $.
+
+
+1. FORK THE REPOSITORY
+----------------------
+  A fork is your own copy of this repository on GitHub. You can change it as much as you want,
+  and the original stays untouched. One fork per team is enough: one member makes it, the others
+  are added as collaborators.
+
+  1. Log in to GitHub and open https://github.com/MilosSubotic/OSuRV_2026
+  2. Click "Fork" (top right), keep the default name, click "Create fork".
+     You now have https://github.com/<your-username>/OSuRV_2026
+  3. Add your teammates: in your fork open Settings -> Collaborators -> Add people.
+
+
+2. CLONE YOUR FORK
+------------------
+  Cloning downloads your fork to your computer. Clone your fork, not the original.
+
+  $ git clone https://github.com/<your-username>/OSuRV_2026.git
+  $ cd OSuRV_2026
+
+  Also connect the original repository under the name "upstream", so you can get updates later:
+
+  $ git remote add upstream https://github.com/MilosSubotic/OSuRV_2026.git
+
+  Tell git who you are (once per computer):
+
+  $ git config --global user.name "Name Surname"
+  $ git config --global user.email "you@example.com"
+
+
+3. INSTALL ESP-IDF
+------------------
+  ESP-IDF is the toolchain that turns the C code into a program for the ESP32 and writes it to
+  the board. It is installed with the ESP-IDF Installation Manager (EIM). This is done once per
+  computer and downloads about 2 GB.
+
+  1. Add the Espressif package repository and install EIM:
+
+     $ echo "deb [trusted=yes] https://dl.espressif.com/dl/eim/apt/ stable main" | sudo tee /etc/apt/sources.list.d/espressif.list
+     $ sudo apt update
+     $ sudo apt install eim-cli
+
+  2. Install ESP-IDF v6.1.1:
+
+     $ eim install -i v6.1.1
+
+  3. Allow your user to use the serial port, then log out and log back in:
+
+     $ sudo usermod -aG dialout $USER
+
+  4. Check it. In every new terminal, before using idf.py, activate the environment:
+
+     $ source ~/.espressif/tools/activate_idf_v6.1.1.sh
+     $ idf.py --version
+
+     It should print a version starting with v6.1.
+
+  The official guide, if something goes wrong:
+  https://docs.espressif.com/projects/esp-idf/en/v6.1.1/get-started/linux-setup.html
+
+
+4. BUILD AND FLASH
+------------------
+  Each project has its starting code in <project>/firmware. For example, project 3:
+
+  $ source ~/.espressif/tools/activate_idf_v6.1.1.sh
+  $ cd esp32_projects/03_overload_handling/firmware
+  $ idf.py set-target esp32                 (only the first time)
+  $ idf.py build
+  $ idf.py -p /dev/ttyUSB0 flash monitor
+
+  - "monitor" shows what the board prints over the serial port. Exit it with Ctrl+].
+  - If you are not sure which port the board is on, run: ls /dev/ttyUSB*
+  - Only one program can use the port at a time. Close the monitor before you flash again.
+
+  Board 1 (WT32-ETH01, projects 1 and 2) has no USB connector. It is flashed through the USB-TTL
+  adapter, and you have to put it into download mode yourself: hold IO0, press and release EN,
+  release IO0, then run the flash command.
+
+  Board 2 (ESP32 DevKit, projects 3 and 4) is powered from the 5 V adapter. USB is only for
+  flashing and the serial port. If flashing stops at "Connecting...", hold the BOOT button until
+  it starts writing.
+
+
+5. WORK AND SAVE YOUR CHANGES
+-----------------------------
+  Work in a branch named after your project, and change only your own project folder.
+
+  $ git checkout -b project3
+
+  Whenever something works, save it as a commit and send it to your fork:
+
+  $ git add esp32_projects/03_overload_handling
+  $ git commit -m "Move the radar job out of the ISR"
+  $ git push -u origin project3              (later just: git push)
+
+  Teammates get each other's work with:
+
+  $ git pull
+
+  If the original repository changes (fixes in the starting code), get the changes with:
+
+  $ git fetch upstream
+  $ git merge upstream/main
+
+
+6. HAND IN WITH A PULL REQUEST
+------------------------------
+  A pull request is a request to the owner of the original repository: "here are our changes,
+  please look at them". The changes stay in your fork. The pull request shows exactly what you
+  changed, and the assistant can comment on any line.
+
+  1. Push your last changes (git push).
+  2. Open your fork on GitHub. A yellow bar "project3 had recent pushes" appears with the
+     button "Compare & pull request". Click it.
+     (Or: Pull requests -> New pull request -> "compare across forks".)
+  3. Check the two sides:
+       base repository: MilosSubotic/OSuRV_2026   base: main
+       head repository: <your-username>/OSuRV_2026   compare: project3
+  4. Title: "Project 3: Name Surname, Name Surname, ..."
+     In the description write what you did and what works, and attach the log, a screenshot
+     from the logic analyzer or a link to a video.
+  5. Click "Create pull request".
+
+  You can keep pushing to the same branch after that. The pull request updates by itself, so
+  there is no need to open a new one after fixes.
