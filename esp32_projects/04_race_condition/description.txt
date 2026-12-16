@@ -1,4 +1,4 @@
-PROJECT X: THERAC-25
+PROJECT 4: THERAC-25
 ====================
 
 1. INTRO: story of the Therac-25
@@ -18,20 +18,22 @@ PROJECT X: THERAC-25
 
 2. ABSTRACT
 -----------
-  On the ESP32, build a model of a treatment machine with two modes. The operator selects the
-  mode and the dose with buttons, a servo moves a "turntable" into the position for that mode,
-  and an LED plays the role of the beam. First, implement it the naive way, so that a quick edit
-  during setup leaves the turntable in the wrong position while the display shows the right
-  mode. Then fix the synchronization between the tasks and add an independent interlock that
-  never lets the beam fire in an unsafe configuration.
+  On the ESP32, a model of a treatment machine with two modes. The operator selects the mode and
+  the dose with buttons, a servo moves a "turntable" into the position for that mode, and an LED
+  plays the role of the beam. The starting code is the naive version, written the way the
+  Therac-25 was: a quick edit during setup leaves the beam current and the turntable in a
+  dangerous combination while the display shows the right mode. Reproduce the bug on demand and
+  record it. Then fix the synchronization between the tasks and add an independent interlock
+  that never lets the beam fire in an unsafe configuration.
 
 3. HARDWARE
 -----------
-  1. WT32-ETH01 and a USB-TTL adapter (3.3 V logic)
-  2. SG90 (or similar) servo motor as the turntable
-  3. three push buttons (mode, dose, beam on), the joystick shield can be used
-  4. two LEDs (beam and alarm) and 220–330 Ω resistors
-  5. a passive piezo buzzer for the alarm
+  Board 2, shared with project 3 (see hardware/wiring.svg):
+  1. ESP32 DevKit, powered from a 5 V adapter, USB for flashing and the serial port
+  2. SG90 servo motor as the turntable
+  3. three push buttons: mode, dose, beam on
+  4. four LEDs: beam, setup in progress, ready, alarm
+  5. a passive buzzer for the alarm
   6. a small OLED display over I2C
   7. a way to see the timing, using one of these three options:
     7.1. Logic analyzer (8 channels, 24 MHz, USB) with the free PulseView software, shows the
@@ -39,8 +41,6 @@ PROJECT X: THERAC-25
     7.2. Oscilloscope, two to four channels are enough.
     7.3. No instrument, measure the timing in code with esp_timer_get_time and print the
          results over the serial port.
-
-  Power the servo from 5 V, not from the 3V3 pin, and connect its GND to the GND of the ESP32.
 
 4. ARCHITECTURE
 ---------------
@@ -51,21 +51,24 @@ PROJECT X: THERAC-25
   -----------------------------------------------------------------------------------------------
   ui_task          medium     Reads the buttons and lets the operator choose the mode and the
                               dose. The operator can edit them at any time.
-  setup_task       high       When the treatment is confirmed, moves the turntable to the
-                              position for the selected mode. This takes a few seconds.
+  setup_task       high       When the treatment is confirmed, sets the beam current and moves
+                              the turntable to the position for the selected mode. This takes
+                              about 8 seconds.
   beam_task        high       When the operator presses "beam on", fires the beam: the LED stays
                               on for a time proportional to the dose.
-  interlock_task   highest    Checks independently that the turntable position matches the mode,
+  interlock_task   highest    Checks independently that the turntable position matches the beam,
                               before and during the beam. On a mismatch, stops the beam and raises
-                              the alarm. (Not present in the first, naive version.)
+                              the alarm. (Not present in the starting code.)
   display_task     low        Shows the mode, the dose, the turntable state and alarms.
 
   Rules:
-  - In the first version, the tasks share the treatment data through plain global variables,
-    on purpose. You must be able to reproduce the bug on demand and record it.
+  - The starting code shares the treatment data through plain global variables, on purpose.
+    You must be able to reproduce the bug on demand, record it, and explain which interleaving
+    of the tasks causes it.
   - In the fixed version, data shared between tasks must never be accessed without protection,
     and a change made by the operator must never be missed by setup_task.
   - The interlock must not trust the other tasks. It checks the real state of the machine
     (the position the servo was actually commanded to), not what the display says.
   - The buttons are handled with interrupts. The interrupt routines only signal ui_task, and
     all processing happens in the task.
+  - For a higher grade: replace the serial stand-in with a real OLED driver.

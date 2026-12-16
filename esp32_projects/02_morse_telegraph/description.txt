@@ -1,4 +1,4 @@
-PROJECT X: TITANIC RADIO ROOM
+PROJECT 2: TITANIC RADIO ROOM
 =============================
 
 1. INTRO: story of the Titanic's radio room
