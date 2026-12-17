@@ -7,14 +7,15 @@
  *     read the buttons -> update the game -> draw the whole screen -> sleep 50 ms -> again
  *
  *   config.h      pins, sizes, timing
- *   buttons.c     the shield buttons: polling AND kernel-timestamped edge events   (ready)
+ *   pad.c         the Arduino with the shield over USB: polling AND timestamped events (ready)
  *   fb.c          the LCD framebuffer and drawing                                   (ready)
  *   game.c        the rules                                                         (ready)
  *   draw.c        game on the left, scoreboard on the right                         (ready)
  *   main.c        this loop                                                         <- yours
  *
- * Buttons: A-D hit the holes, E starts a new game. F is free for your additions.
- * Run: ./whack            (or ./whack /dev/fb0 if the LCD is not /dev/fb1)
+ * Buttons: A-D hit the holes, E starts a new game. F, K and the joystick are free for your
+ * additions.
+ * Run: ./whack  [framebuffer]  [serial port]      e.g. ./whack /dev/fb1 /dev/ttyUSB0
  * Stop with Ctrl+C.
  */
 
@@ -23,7 +24,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#include "buttons.h"
+#include "pad.h"
 #include "config.h"
 #include "draw.h"
 #include "fb.h"
@@ -50,7 +51,7 @@ int main(int argc, char **argv)
     signal(SIGTERM, on_signal);
 
     if (fb_open(argc > 1 ? argv[1] : FB_DEVICE) < 0) return 1;
-    if (buttons_init() < 0 || buttons_poll_init() < 0) return 1;
+    if (pad_open(argc > 2 ? argv[2] : PAD_DEVICE) < 0) return 1;
 
     game_t game = { 0 };
     game_init(&game);
@@ -70,10 +71,11 @@ int main(int argc, char **argv)
 
         /*
          * TODO: the buttons are only looked at once per loop. A press is noticed up to a whole
-         * loop late, so the reaction time is wrong, and a quick tap between two looks is lost.
+         * loop late, so the reaction time is wrong, and a quick tap between two looks can be
+         * lost. The Arduino tells you exactly when each press happened; this loop ignores it.
          */
         bool is[BTN_COUNT];
-        if (buttons_poll(is) < 0) break;
+        if (pad_poll(is) < 0) break;
         for (int b = 0; b < BTN_COUNT; b++) {
             if (is[b] && !was[b]) {
                 if (b == BTN_E) game_start(&game, now);
@@ -94,7 +96,7 @@ int main(int argc, char **argv)
 
     gfx_clear(RGB(0, 0, 0));
     fb_present();
-    buttons_close();
+    pad_close();
     fb_close();
     return 0;
 }

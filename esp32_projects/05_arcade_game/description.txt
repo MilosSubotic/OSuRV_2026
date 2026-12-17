@@ -24,25 +24,22 @@ PROJECT 5: WHACK-A-MOLE
 
 3. HARDWARE
 -----------
-  1. Raspberry Pi 2 with Raspberry Pi OS
-  2. Waveshare 3.5inch RPi LCD (A), 480 x 320, sits on the first 26 pins of the header
-  3. Funduino joystick shield, buttons A-F (the joystick itself is not used, the Raspberry Pi
-     has no analog inputs)
-  4. female-female jumper wires
-  5. a way to see the timing, using one of these three options:
-    5.1. Logic analyzer (8 channels, 24 MHz, USB) with the free PulseView software, on a button
-         line and on a free GPIO that your program toggles.
-    5.2. Oscilloscope, two channels are enough.
-    5.3. No instrument, measure the timing in code with clock_gettime and the kernel timestamps
-         of the button events, and show the results.
+  1. Raspberry Pi 2 with Raspberry Pi OS (RetroPie)
+  2. Waveshare 3.5inch RPi LCD (A), 480 x 320, on the Raspberry Pi header
+  3. Arduino Uno with the Funduino joystick shield on top, connected to the Raspberry Pi over
+     USB. The Arduino reads the buttons and the joystick and sends every change to the
+     Raspberry Pi, together with the time it saw it on its own clock (arduino/whack_pad).
+  4. a way to see the timing, using one of these three options:
+    4.1. Logic analyzer (8 channels, 24 MHz, USB) with the free PulseView software, on a button
+         and on a free pin that your program toggles.
+    4.2. Oscilloscope, two channels are enough.
+    4.3. No instrument, measure the timing in code with clock_gettime and the timestamps sent
+         by the Arduino, and show the results.
 
-  The joystick shield was made for Arduino. Do not plug it into anything. Set its power switch
-  to 3.3 V and connect it with jumper wires as shown in hardware/wiring.svg.
-
-  The starting code in software/ builds and runs: the display, the buttons and the game rules
-  are ready, and the game is playable. It is written as one simple loop that reads the buttons,
-  updates the game, draws the screen and sleeps. Play it, find out what is wrong with its
-  timing, then build the system described below.
+  The starting code in software/ builds and runs: the display, the link to the Arduino and the
+  game rules are ready, and the game is playable. It is written as one simple loop that reads
+  the buttons, updates the game, draws the screen and sleeps. Play it, find out what is wrong
+  with its timing, then build the system described below.
 
 4. ARCHITECTURE
 ---------------
@@ -50,16 +47,19 @@ PROJECT 5: WHACK-A-MOLE
 
   Thread          Priority   Responsibility
   -----------------------------------------------------------------------------------------------
-  input_thread    highest    Sleeps until a button changes. Filters out contact bounce and passes
-                             each valid press, with the time it happened, to the game.
+  input_thread    highest    Sleeps until the Arduino sends something. Filters out contact bounce
+                             and passes each valid press, with the time it happened, to the game.
   game_thread     high       Runs at a fixed rate (every few milliseconds). Takes the presses,
                              moves the moles, keeps the score and measures the reaction times.
   render_thread   medium     About 30 times per second, draws the game and the scoreboard.
 
   Rules:
-  - The buttons are never polled. input_thread blocks until the kernel reports an edge.
-  - A reaction time is measured from the moment the button was really pressed (the kernel
-    timestamp of the edge), not from the moment some thread noticed it.
+  - The buttons are never polled. input_thread blocks until data arrives from the Arduino.
+  - A reaction time is measured from the moment the button was really pressed, as seen by the
+    Arduino, not from the moment some thread noticed it. The Arduino's clock is not the
+    Raspberry Pi's clock: work out how to convert one into the other, and keep it correct for
+    a whole game (the two clocks do not run at exactly the same speed, and the Arduino's
+    wraps around after about 71 minutes).
   - Presses go from input_thread to game_thread through a bounded queue that is safe to use
     from two threads.
   - The periodic threads use absolute time, so they do not drift: a 60 s game lasts 60 s.
@@ -67,8 +67,8 @@ PROJECT 5: WHACK-A-MOLE
     consistent state, never one that is half updated.
   - The threads run with real-time scheduling, and the program's memory is locked so it is
     never paged out.
-  - Measure and show on the scoreboard: the delay from the kernel timestamp to the moment
-    input_thread gets the event, and the jitter of game_thread's period. Compare them on an
+  - Measure and show on the scoreboard: the delay from the moment the Arduino saw a press to
+    the moment input_thread gets it, and the jitter of game_thread's period. Compare them on an
     idle and on a loaded Raspberry Pi, with and without real-time priorities.
 
 5. YOUR ADDITION
@@ -79,5 +79,7 @@ PROJECT 5: WHACK-A-MOLE
     who hit first
   - a watchdog that notices when a thread stops responding and restores the game
   - sound effects through a buzzer on a free GPIO, without slowing the game down
-  - your own kernel driver for the buttons (as in L6), with timestamps taken in the interrupt
-  - a menu and difficulty levels on button F, and a high score table that survives a restart
+  - buttons handled with interrupts on the Arduino, or a better protocol between the Arduino
+    and the Raspberry Pi (binary, with checksums), and how much latency that saves
+  - the joystick: a cursor, a menu, or a second way to play
+  - difficulty levels on button F, and a high score table that survives a restart

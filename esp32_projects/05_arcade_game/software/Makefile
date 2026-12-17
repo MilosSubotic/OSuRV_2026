@@ -4,7 +4,7 @@ LDLIBS  += -lpthread
 
 COMMON = fb.o game.o draw.o
 
-whack: main.o buttons.o $(COMMON)
+whack: main.o pad.o $(COMMON)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDLIBS)
 
 preview: preview.o $(COMMON)
