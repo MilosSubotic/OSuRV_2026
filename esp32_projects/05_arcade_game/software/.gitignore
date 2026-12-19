@@ -1,0 +1,4 @@
+*.o
+whack
+preview
+*.ppm
