@@ -217,6 +217,11 @@ void bt_spp_acceptor_init()
         ESP_LOGE(SPP_TAG, "%s initialize controller failed: %s", __func__, esp_err_to_name(ret));
         return;
     }
+    ESP_LOGI(SPP_TAG, "BT controller status: %d",
+         esp_bt_controller_get_status());
+
+    ESP_LOGI(SPP_TAG, "BT controller config mode: %d",
+         bt_cfg.mode);
 
     if ((ret = esp_bt_controller_enable(ESP_BT_MODE_CLASSIC_BT)) != ESP_OK) {
         ESP_LOGE(SPP_TAG, "%s enable controller failed: %s", __func__, esp_err_to_name(ret));
